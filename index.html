@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>我的血壓紀錄本</title>
+<style>
+:root{--bg:#FBF3E0;--card:#fff;--tx:#3B3A2E;--mu:#6b6a5e;--bd:#C0DD97;--gr:#3B6D11;--gl:#EAF3DE;--rd:#A32D2D;--rl:#FCEBEB;--rb:#E24B4A;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1f2417;--card:#2a301f;--tx:#f1efe3;--mu:#b9b8a8;--bd:#4d6330;--gr:#9ccf5e;--gl:#38442a;--rd:#fca5a5;--rl:#4a2626;--rb:#f87171}}
+:root[data-theme="dark"]{--bg:#1f2417;--card:#2a301f;--tx:#f1efe3;--mu:#b9b8a8;--bd:#4d6330;--gr:#9ccf5e;--gl:#38442a;--rd:#fca5a5;--rl:#4a2626;--rb:#f87171}
+*{box-sizing:border-box}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--tx);font:22px/1.5 "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+main{max-width:560px;margin:0 auto;padding:14px}
+.head{text-align:center;padding:6px 0 12px}
+h1{font-size:32px;margin:0;color:var(--gr)}
+.sub{font-size:20px;color:var(--mu)}
+.card{background:var(--card);border:2px solid var(--bd);border-radius:22px;padding:16px;margin-bottom:16px}
+label{display:block;font-size:20px;margin:10px 0 4px;text-align:center}
+.row{display:flex;gap:10px}.row>div{flex:1}
+input,select{width:100%;font:inherit;font-size:34px;font-weight:700;text-align:center;padding:8px;border:3px solid var(--bd);border-radius:16px;background:var(--card);color:var(--tx)}
+input.small,select{font-size:22px;font-weight:500;background:var(--gl)}
+input.bad{border-color:var(--rb);background:var(--rl);color:var(--rd)}
+.hint{min-height:1.4em;font-size:19px;text-align:center;color:var(--gr)}
+.hint.bad{color:var(--rd);font-weight:700}
+button{font:inherit;font-weight:700;border-radius:18px;padding:14px;width:100%;margin-top:10px;font-size:25px;border:3px solid var(--gr)}
+.pri{background:var(--gr);color:var(--card)}
+.sec{background:var(--card);color:var(--gr)}
+.msg{min-height:1.4em;font-size:20px;text-align:center;margin-top:6px;font-weight:700}
+h2{font-size:24px;margin:0 0 4px;color:var(--gr)}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:2px dashed var(--bd);padding:10px 0}
+.item:last-child{border:0}
+.when{font-size:19px;color:var(--mu)}
+.val{font-size:26px;font-weight:700;text-align:right}
+.r{color:var(--rd)}
+.del{background:none;border:0;color:var(--rd);font-size:18px;width:auto;padding:2px 0;margin:0}
+.note{font-size:18px;color:var(--mu)}
+</style>
+</head>
+<body>
+<main>
+<div class="head"><h1>❤️ 我的血壓紀錄本</h1><div class="sub">每天量一量，健康笑嘻嘻</div></div>
+
+<div class="card">
+<div class="row">
+<div><label for="d">日期</label><input class="small" id="d" type="date"></div>
+<div><label for="t">時段</label><select id="t"><option>早上</option><option>中午</option><option>晚上</option></select></div>
+</div>
+<div class="row">
+<div><label for="s">高壓（收縮壓）</label><input id="s" type="number" inputmode="numeric" placeholder="120"><div class="hint" id="hs"></div></div>
+<div><label for="a">低壓（舒張壓）</label><input id="a" type="number" inputmode="numeric" placeholder="80"><div class="hint" id="ha"></div></div>
+</div>
+<label for="p">心跳（每分鐘）</label>
+<input id="p" type="number" inputmode="numeric" placeholder="72" style="width:55%;margin:0 auto;display:block">
+<div class="hint" id="hp"></div>
+<button class="pri" id="save">💾 儲存這筆資料</button>
+<div class="msg" id="msg" role="status"></div>
+<button class="sec" id="xl">📊 匯出 Excel 檔案</button>
+<div class="msg" id="msg2" role="status"></div>
+</div>
+
+<div class="card">
+<h2>最近紀錄</h2>
+<div id="avg" class="note"></div>
+<div id="list"></div>
+</div>
+<p class="note">紀錄只存在這支手機（或這台電腦）的瀏覽器裡，請不要清除瀏覽資料，也建議偶爾匯出 Excel 備份。紅色只是提醒，不舒服或常常偏高，請問醫師。</p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+(function(){
+var KEY="bp-log-v1",$=function(i){return document.getElementById(i)};
+var data=[];
+function load(){try{var r=localStorage.getItem(KEY);data=r?JSON.parse(r):[];if(!Array.isArray(data))data=[]}catch(e){data=[]}}
+function store(){try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch(e){return false}}
+function today(){var n=new Date(),m=n.getMonth()+1,d=n.getDate();return n.getFullYear()+"-"+(m<10?"0":"")+m+"-"+(d<10?"0":"")+d}
+function sMsg(v){if(!(v>0))return"";if(v>=135)return"偏高囉";if(v<90)return"偏低囉";return""}
+function aMsg(v){if(!(v>0))return"";if(v>=85)return"偏高囉";if(v<60)return"偏低囉";return""}
+function pMsg(v){if(!(v>0))return"";if(v>100)return"太快了，休息一下再量";if(v<60)return"太慢了";return""}
+function check(id,hid,fn){
+ var el=$(id),h=$(hid),v=parseInt(el.value,10),m=fn(v);
+ el.classList.toggle("bad",!!m);h.classList.toggle("bad",!!m);
+ h.textContent=m||(v>0?"正常 👍":"")}
+function live(){check("s","hs",sMsg);check("a","ha",aMsg);check("p","hp",pMsg)}
+["s","a","p"].forEach(function(i){$(i).addEventListener("input",live)});
+function span(txt,bad){var e=document.createElement("span");e.textContent=txt;if(bad)e.className="r";return e}
+function render(){
+ var L=$("list");L.textContent="";
+ var sorted=data.slice().sort(function(x,y){return y.ts-x.ts});
+ if(!sorted.length){L.textContent="還沒有紀錄，量完血壓來記一筆吧。";$("avg").textContent="";return}
+ var rc=sorted.slice(0,7),ss=0,aa=0;
+ rc.forEach(function(r){ss+=r.s;aa+=r.a});
+ $("avg").textContent="最近 "+rc.length+" 筆平均："+Math.round(ss/rc.length)+" / "+Math.round(aa/rc.length);
+ sorted.slice(0,30).forEach(function(r){
+  var it=document.createElement("div");it.className="item";
+  var w=document.createElement("div");
+  var wh=document.createElement("div");wh.className="when";wh.textContent=r.d+" "+r.t;
+  var del=document.createElement("button");del.className="del";del.textContent="刪除";
+  del.onclick=function(){
+   if(del.dataset.ok){data=data.filter(function(x){return x.id!==r.id});store();render()}
+   else{del.dataset.ok=1;del.textContent="再按一次確定刪除"}};
+  w.appendChild(wh);w.appendChild(del);
+  var v=document.createElement("div");v.className="val";
+  v.appendChild(span(r.s,!!sMsg(r.s)));v.appendChild(document.createTextNode(" / "));v.appendChild(span(r.a,!!aMsg(r.a)));
+  if(r.p){v.appendChild(document.createElement("br"));var pp=span("心跳 "+r.p,!!pMsg(r.p));pp.style.fontSize="20px";v.appendChild(pp)}
+  it.appendChild(w);it.appendChild(v);L.appendChild(it)})}
+$("d").value=today();
+var h=new Date().getHours();$("t").selectedIndex=h<11?0:(h<17?1:2);
+$("save").onclick=function(){
+ var s=parseInt($("s").value,10),a=parseInt($("a").value,10),p=parseInt($("p").value,10),m=$("msg");
+ m.style.color="var(--rd)";
+ if(!(s>=50&&s<=260)||!(a>=30&&a<=160)){m.textContent="請確認高壓、低壓數字有填對。";return}
+ if(s<=a){m.textContent="高壓應該比低壓大，請再看一次。";return}
+ var d=$("d").value||today();
+ data.push({id:Date.now(),ts:new Date(d+"T12:00:00").getTime()+data.length,d:d,t:$("t").value,s:s,a:a,p:p>0?p:0});
+ if(store()){m.style.color="var(--gr)";m.textContent="已儲存 ✔"}
+ else{m.textContent="這個瀏覽器無法儲存，請改用一般（非無痕）瀏覽。"}
+ $("s").value="";$("a").value="";$("p").value="";live();render()};
+$("xl").onclick=async function(){
+ var m=$("msg2");m.style.color="var(--rd)";
+ if(!data.length){m.textContent="還沒有紀錄可以匯出。";return}
+ if(typeof XLSX==="undefined"){m.textContent="Excel 功能需要網路，請連上網路後再試。";return}
+ var rows=[["日期","時段","高壓（收縮壓）","低壓（舒張壓）","心跳","提醒"]];
+ data.slice().sort(function(x,y){return x.ts-y.ts}).forEach(function(r){
+  var n=[];if(sMsg(r.s))n.push("高壓"+sMsg(r.s));if(aMsg(r.a))n.push("低壓"+aMsg(r.a));if(pMsg(r.p))n.push("心跳異常");
+  rows.push([r.d,r.t,r.s,r.a,r.p||"",n.join("、")])});
+ var ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=[{wch:12},{wch:8},{wch:16},{wch:16},{wch:8},{wch:24}];
+ var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"血壓紀錄");
+ var buf=XLSX.write(wb,{type:"array",bookType:"xlsx"}),name="血壓紀錄_"+today()+".xlsx";
+ try{
+  var dl=(window.claude&&claude.use)?await claude.use("downloads"):null;
+  if(dl){await dl.save({filename:name,data:buf})}
+  else{var u=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));var a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(u)},2000)}
+  m.style.color="var(--gr)";m.textContent="已匯出 ✔"
+ }catch(e){m.textContent=(e&&e.code==="declined")?"已取消匯出。":"匯出失敗，請再試一次。"}};
+load();render();live();
+})();
+</script>
+</body>
+</html>
